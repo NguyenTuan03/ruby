@@ -119,7 +119,7 @@ db-reset:
 # Chạy test suite
 test:
 	@echo "🧪 Đang chạy unit tests..."
-	@bundle exec rspec
+	@bundle exec rails test
 
 # Dọn dẹp logs và tmp files
 clean:
