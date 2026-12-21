@@ -1,0 +1,21 @@
+services:
+  db:
+    image: postgres:16
+    container_name: my_api_postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "8888:8888"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  # Bật nếu bạn cần dùng Redis (vì Gemfile có cài gem redis)
+  redis:
+    image: redis:7-alpine
+    container_name: my_api_redis
+    ports:
+      - "6379:6379"
+
+volumes:
+  pgdata:
