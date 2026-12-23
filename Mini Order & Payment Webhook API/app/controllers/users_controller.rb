@@ -1,51 +1,51 @@
 class UsersController < ApplicationController
-  before_action :set_user, only: %i[ show update destroy ]
+  allow_unauthenticated_access only: %i[create]
+  before_action :require_admin!, only: %i[index show]
+  before_action :set_user, only: %i[show]
 
-  # GET /users
+  # GET /api/v1/users (Admin only)
   def index
-    @users = User.all
-
-    render json: @users
+    users = User.order(:id)
+    render json: users.map { |u| serialize_user(u) }, status: :ok
   end
 
-  # GET /users/1
+  # GET /api/v1/users/:id (Admin only)
   def show
-    render json: @user
+    render json: serialize_user(@user), status: :ok
   end
 
-  # POST /users
+  # GET /api/v1/auth/me
+  def me
+    render json: { user: serialize_user(Current.user) }, status: :ok
+  end
+
+  # POST /api/v1/auth/register
   def create
-    @user = User.new(user_params)
+    user = User.new(register_params)
+    return render json: { errors: user.errors.full_messages }, status: :unprocessable_content unless user.save
 
-    if @user.save
-      render json: @user, status: :created, location: @user
-    else
-      render json: @user.errors, status: :unprocessable_content
-    end
-  end
-
-  # PATCH/PUT /users/1
-  def update
-    if @user.update(user_params)
-      render json: @user
-    else
-      render json: @user.errors, status: :unprocessable_content
-    end
-  end
-
-  # DELETE /users/1
-  def destroy
-    @user.destroy!
+    render json: { user: serialize_user(user) }, status: :created
   end
 
   private
-    # Use callbacks to share common setup or constraints between actions.
-    def set_user
-      @user = User.find(params.expect(:id))
-    end
 
-    # Only allow a list of trusted parameters through.
-    def user_params
-      params.fetch(:user, {})
-    end
+  def set_user
+    @user = User.find(params.expect(:id))
+  rescue ActiveRecord::RecordNotFound
+    render json: { error: "User not found" }, status: :not_found
+  end
+
+  def register_params
+    params.permit(:email_address, :password, :password_confirmation, :name)
+  end
+
+  def serialize_user(user)
+    {
+      id: user.id,
+      email_address: user.email_address,
+      name: user.name,
+      role: user.role,
+      created_at: user.created_at
+    }
+  end
 end
