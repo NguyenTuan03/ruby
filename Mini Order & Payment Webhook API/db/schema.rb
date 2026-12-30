@@ -10,9 +10,24 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_22_071001) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_30_064720) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
+
+  create_table "orders", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.string "order_code"
+    t.integer "amount"
+    t.string "currency"
+    t.integer "status"
+    t.string "idempotency_key"
+    t.string "request_digest"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["order_code"], name: "index_orders_on_order_code", unique: true
+    t.index ["user_id", "idempotency_key"], name: "index_orders_on_user_id_and_idempotency_key", unique: true
+    t.index ["user_id"], name: "index_orders_on_user_id"
+  end
 
   create_table "sessions", force: :cascade do |t|
     t.bigint "user_id", null: false
@@ -37,5 +52,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_22_071001) do
     t.index ["email_address"], name: "index_users_on_email_address", unique: true
   end
 
+  add_foreign_key "orders", "users"
   add_foreign_key "sessions", "users"
 end
