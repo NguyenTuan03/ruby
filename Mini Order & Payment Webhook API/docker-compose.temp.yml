@@ -1,0 +1,55 @@
+# Bật: docker compose -f docker-compose.temp.yml up --build
+# Xóa: docker compose -f docker-compose.temp.yml down -v --rmi local
+
+# Tên project riêng để lệnh down không đụng tới container và volume của docker-compose.yml.
+name: mini_order_temp
+
+services:
+  web:
+    build:
+      context: .
+      dockerfile_inline: |
+        FROM ruby:3.3.1-slim
+        RUN apt-get update -qq && apt-get install --no-install-recommends -y build-essential git libpq-dev libvips libyaml-dev pkg-config
+        WORKDIR /rails
+        COPY Gemfile Gemfile.lock ./
+        RUN bundle install
+    command:
+      - bash
+      - -ec
+      - |
+        bin/rails db:prepare
+        bin/rails runner 'User.find_or_create_by!(email_address: "admin@example.com") { |u| u.password = "secret123"; u.role = :admin }'
+        exec bin/rails server -b 0.0.0.0 -p 4000
+    environment:
+      RAILS_ENV: development
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_USERNAME: postgres
+      DB_PASSWORD: postgres
+      WEBHOOK_SECRET: dev_webhook_secret
+    ports:
+      - "127.0.0.1:4000:4000"
+    volumes:
+      - .:/rails
+    # Log và file tạm nằm trong RAM thay vì ghi ra thư mục project qua bind mount.
+    tmpfs:
+      - /rails/log
+      - /rails/tmp
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    # Dữ liệu nằm trong RAM: container dừng là mất.
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres"]
+      interval: 2s
+      timeout: 3s
+      retries: 30

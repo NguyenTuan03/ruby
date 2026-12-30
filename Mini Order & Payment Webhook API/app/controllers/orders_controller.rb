@@ -3,28 +3,31 @@
 class OrdersController < ApplicationController
   # `before_action` chạy các method này TRƯỚC khi vào action chính.
   # `%i[show update destroy]` là viết tắt của mảng Symbol `[:show, :update, :destroy]`.
-  # Thứ tự rất quan trọng: `set_order` chạy trước để có `@order`, rồi `authorize_order_owner!` mới kiểm tra quyền trên `@order`.
+  # `set_order` chạy trước để có `@order`, rồi `authorize @order` trong từng action mới kiểm tra quyền trên `@order`.
   before_action :set_order, only: %i[show update destroy]
-  before_action :authorize_order_owner!, only: %i[show update destroy]
 
   # GET /api/v1/orders
   def index
-    # Toán tử 3 ngôi `điều_kiện ? giá_trị_đúng : giá_trị_sai`.
-    # `.admin?` do `enum :role` trong User tự sinh ra (trả về true/false).
+    # `policy_scope(Order)` gọi `OrderPolicy::Scope#resolve`: admin thấy mọi đơn, customer chỉ thấy đơn của mình.
     # `order(id: :desc)` sắp xếp giảm dần theo `id` (dùng Symbol `:desc`).
-    orders = Current.user.admin? ? Order.order(id: :desc) : Current.user.orders.order(id: :desc)
+    orders = policy_scope(Order).order(id: :desc)
     # `render json: ...` serialize object/array thành JSON; `status: :ok` tương ứng HTTP 200.
     render json: { orders: orders }, status: :ok
   end
 
   # GET /api/v1/orders/:id
   def show
+    # `authorize @order` gọi `OrderPolicy#show?` (theo tên action); trả về false thì ném Pundit::NotAuthorizedError -> 403.
+    authorize @order
+
     # `@order` là biến instance (tạo ở `set_order`), dùng chung được giữa các method trong cùng 1 request.
     render json: { order: @order }, status: :ok
   end
 
   # POST /api/v1/orders
   def create
+    authorize Order
+
     # Đọc HTTP header từ `request.headers` (không phân biệt hoa thường với nhiều header chuẩn, nhưng nên viết đúng tên).
     idempotency_key = request.headers["Idempotency-Key"]
     # Statement modifier `... if điều_kiện` + `return` (early return).
@@ -49,6 +52,9 @@ class OrdersController < ApplicationController
 
   # PUT/PATCH /api/v1/orders/:id
   def update
+    # Kiểm tra quyền trước trạng thái đơn, để người ngoài không dò được đơn đã thanh toán hay chưa.
+    authorize @order
+
     # `unless` là "trừ khi" (ngược lại của `if`, tương đương `if !@order.pending?`).
     # `.pending?` do `enum :status` trong Order tự sinh ra.
     return render json: { error: "Cannot modify a paid order" }, status: :unprocessable_content unless @order.pending?
@@ -68,6 +74,8 @@ class OrdersController < ApplicationController
 
   # DELETE /api/v1/orders/:id
   def destroy
+    authorize @order
+
     # `.paid?` do `enum :status` trong Order tự sinh ra.
     return render json: { error: "Cannot delete a paid order" }, status: :unprocessable_content if @order.paid?
 
@@ -85,14 +93,6 @@ class OrdersController < ApplicationController
   # `rescue` đặt thẳng trong thân method (không cần `begin...end`) để bắt lỗi khi `Order.find` không thấy bản ghi.
   rescue ActiveRecord::RecordNotFound
     render json: { error: "Order not found" }, status: :not_found
-  end
-
-  # Quy ước Ruby: tên method kết thúc bằng `!` ở controller callback thường mang nghĩa có thể chặn/abort request nếu điều kiện sai.
-  def authorize_order_owner!
-    # `||` là OR logic: nếu là admin HOẶC chủ sở hữu đơn thì `return` (cho đi tiếp).
-    return if Current.user.admin? || @order.user_id == Current.user.id
-
-    render json: { error: "Forbidden" }, status: :forbidden
   end
 
   # Strong Parameters: `params.permit(...)` chỉ cho phép 2 field `:amount` và `:currency` đi qua,

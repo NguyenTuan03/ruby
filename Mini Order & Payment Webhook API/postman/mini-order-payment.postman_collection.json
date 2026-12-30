@@ -1150,7 +1150,10 @@
                   "pm.test('Status 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
                   "const json = pm.response.json();",
                   "const order = json.order || json.data || json;",
-                  "pm.test('note đã đổi', () => pm.expect(order.note).to.eql('Giao giờ hành chính'));"
+                  "pm.test('amount đã đổi, currency giữ nguyên', () => {",
+                  "  pm.expect(order.amount).to.eql(250000);",
+                  "  pm.expect(order.currency).to.eql('VND');",
+                  "});"
                 ]
               }
             }
@@ -1182,7 +1185,7 @@
             "description": "",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"note\": \"Giao giờ hành chính\"\n}",
+              "raw": "{\n  \"amount\": 250000\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1242,7 +1245,7 @@
             "description": "",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"note\": \"hack\"\n}",
+              "raw": "{\n  \"amount\": 1\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1301,7 +1304,7 @@
             "description": "",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"note\": \"x\"\n}",
+              "raw": "{\n  \"amount\": 1\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1543,7 +1546,7 @@
             "description": "",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"note\": \"x\"\n}",
+              "raw": "{\n  \"amount\": 1\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2309,7 +2312,7 @@
     },
     {
       "key": "order_body",
-      "value": "{ \"note\": \"Giao buổi sáng\" }",
+      "value": "{ \"amount\": 100000, \"currency\": \"VND\" }",
       "type": "string"
     },
     {
