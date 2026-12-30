@@ -1,0 +1,23 @@
+[mcp_servers.AgentsRoom-Apps]
+url = "http://127.0.0.1:56554/mcp/apps?AR_BROWSER_PROJECT_ID=proj-1797836157058-g1k0pd"
+bearer_token_env_var = "AGENTSROOM_MCP_SESSION"
+
+[mcp_servers.AgentsRoom-Browser]
+url = "http://127.0.0.1:56554/mcp/browser?AR_BROWSER_PROJECT_ID=proj-1797836157058-g1k0pd"
+bearer_token_env_var = "AGENTSROOM_MCP_SESSION"
+
+[mcp_servers.AgentsRoom-Chrome]
+url = "http://127.0.0.1:56554/mcp/chrome?AR_BROWSER_PROJECT_ID=proj-1797836157058-g1k0pd"
+bearer_token_env_var = "AGENTSROOM_MCP_SESSION"
+
+[mcp_servers.AgentsRoom-MCP]
+url = "http://127.0.0.1:56554/mcp/app?AR_PROJECT_ID=proj-1797836157058-g1k0pd&AR_PROJECT_PATH=%2FApplications%2FTuan%2Fruby"
+bearer_token_env_var = "AGENTSROOM_MCP_SESSION"
+
+[mcp_servers.AgentsRoom-QA-Tester]
+url = "http://127.0.0.1:56554/mcp/qa-tester?AR_BROWSER_PROJECT_ID=proj-1797836157058-g1k0pd"
+bearer_token_env_var = "AGENTSROOM_MCP_SESSION"
+
+[mcp_servers.AgentsRoom-Test-Runner]
+url = "http://127.0.0.1:56554/mcp/test-runner?AR_BROWSER_PROJECT_ID=proj-1797836157058-g1k0pd&AR_PROJECT_PATH=%2FApplications%2FTuan%2Fruby"
+bearer_token_env_var = "AGENTSROOM_MCP_SESSION"
