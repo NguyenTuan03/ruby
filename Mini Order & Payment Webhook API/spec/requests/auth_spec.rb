@@ -42,6 +42,7 @@ RSpec.describe "Auth API", type: :request do
       }, as: :json
 
       expect(response).to have_http_status(:unprocessable_content)
+      expect(JSON.parse(response.body).dig("error", "code")).to eq("VALIDATION_ERROR")
     end
   end
 
@@ -71,7 +72,9 @@ RSpec.describe "Auth API", type: :request do
       expired_token = JwtService.encode({ user_id: customer.id }, exp: 1.minute.ago)
       get "/api/v1/auth/me", headers: { "Authorization" => "Bearer #{expired_token}" }
       expect(response).to have_http_status(:unauthorized)
-      expect(JSON.parse(response.body)["error"]).to eq("Access token expired")
+      body = JSON.parse(response.body)
+      expect(body.dig("error", "code")).to eq("UNAUTHORIZED")
+      expect(body.dig("error", "message")).to eq("Access token expired")
     end
   end
 
@@ -93,7 +96,9 @@ RSpec.describe "Auth API", type: :request do
       # Replay old refresh cookie -> reuse detected -> revokes all active sessions
       post "/api/v1/auth/refresh", headers: { "Cookie" => first_set_cookie.split(";").first }
       expect(response).to have_http_status(:unauthorized)
-      expect(JSON.parse(response.body)["error"]).to eq("Refresh token reuse detected")
+      body = JSON.parse(response.body)
+      expect(body.dig("error", "code")).to eq("UNAUTHORIZED")
+      expect(body.dig("error", "message")).to eq("Refresh token reuse detected")
       expect(customer.sessions.active.count).to eq(0)
     end
   end

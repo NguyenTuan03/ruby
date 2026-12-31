@@ -22,7 +22,7 @@ class UsersController < ApplicationController
   # POST /api/v1/auth/register
   def create
     user = User.new(register_params)
-    return render json: { errors: user.errors.full_messages }, status: :unprocessable_content unless user.save
+    user.save!
 
     render json: { user: serialize_user(user) }, status: :created
   end
@@ -31,8 +31,6 @@ class UsersController < ApplicationController
 
   def set_user
     @user = User.find(params.expect(:id))
-  rescue ActiveRecord::RecordNotFound
-    render json: { error: "User not found" }, status: :not_found
   end
 
   def register_params

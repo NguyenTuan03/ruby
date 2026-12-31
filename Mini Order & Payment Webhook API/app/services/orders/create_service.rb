@@ -36,8 +36,6 @@ module Orders
       # Phòng race condition khi 2 request bấm đúp tới cùng 1 mili-giây
       existing_order = @user.orders.find_by!(idempotency_key: @idempotency_key)
       resolve_existing_order(existing_order, digest)
-    rescue ActiveRecord::RecordInvalid => e
-      { error: e.record.errors.full_messages.to_sentence, status: :unprocessable_content }
     end
 
     private
@@ -45,6 +43,7 @@ module Orders
     def resolve_existing_order(existing_order, digest)
       if existing_order.request_digest != digest
         return {
+          code: "IDEMPOTENCY_CONFLICT",
           error: "Idempotency-Key already used with different payload",
           status: :conflict
         }

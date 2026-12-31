@@ -33,7 +33,7 @@ class OrdersController < ApplicationController
     # Statement modifier `... if điều_kiện` + `return` (early return).
     # Lưu ý: trong Rails, `render` KHÔNG tự dừng hàm! Phải có `return` đi kèm để không chạy tiếp xuống dưới (tránh DoubleRenderError).
     # `.blank?` là helper của Rails (true nếu nil, chuỗi rỗng "", hoặc toàn khoảng trắng).
-    return render json: { error: "Idempotency-Key is required" }, status: :unprocessable_content if idempotency_key.blank?
+    return render_error(code: "BAD_REQUEST", message: "Idempotency-Key is required", status: :unprocessable_content) if idempotency_key.blank?
 
     # `Orders::CreateService` dùng `::` để truy cập class nằm trong namespace/thư mục `app/services/orders/create_service.rb`.
     # Truyền keyword arguments (`user:`, `idempotency_key:`, `params:`) giúp không phụ thuộc thứ tự tham số.
@@ -44,7 +44,9 @@ class OrdersController < ApplicationController
     )
 
     # `.present?` là ngược lại của `.blank?` (khác nil và không rỗng).
-    return render json: { error: result[:error] }, status: result[:status] if result[:error].present?
+    if result[:error].present?
+      return render_error(code: result[:code] || "ORDER_ERROR", message: result[:error], status: result[:status])
+    end
 
     http_status = result[:replayed] ? :ok : :created
     render json: { order: result[:order] }, status: http_status
@@ -57,19 +59,17 @@ class OrdersController < ApplicationController
 
     # `unless` là "trừ khi" (ngược lại của `if`, tương đương `if !@order.pending?`).
     # `.pending?` do `enum :status` trong Order tự sinh ra.
-    return render json: { error: "Cannot modify a paid order" }, status: :unprocessable_content unless @order.pending?
+    return render_error(code: "INVALID_ORDER_STATE", message: "Cannot modify a paid order", status: :unprocessable_content) unless @order.pending?
 
     # `request.put?` kiểm tra HTTP method có phải PUT không (để phân biệt với PATCH).
     # `&&` là toán tử AND logic (ngắn mạch: vế trái false thì không chạy vế phải).
     if request.put? && missing_required_put_fields?
-      return render json: { error: "PUT requires amount and currency" }, status: :unprocessable_content
+      return render_error(code: "BAD_REQUEST", message: "PUT requires amount and currency", status: :unprocessable_content)
     end
 
-    # `@order.update(...)` trả về true nếu lưu thành công, false nếu fail validation (không ném exception).
-    return render json: { order: @order }, status: :ok if @order.update(update_order_params)
-
-    # `.errors.full_messages` lấy mảng các câu báo lỗi validation của ActiveRecord.
-    render json: { errors: @order.errors.full_messages }, status: :unprocessable_content
+    # `@order.update!(...)` ném `ActiveRecord::RecordInvalid` nếu fail validation -> `ErrorHandler` tự bắt và trả 422 JSON chuẩn.
+    @order.update!(update_order_params)
+    render json: { order: @order }, status: :ok
   end
 
   # DELETE /api/v1/orders/:id
@@ -77,7 +77,7 @@ class OrdersController < ApplicationController
     authorize @order
 
     # `.paid?` do `enum :status` trong Order tự sinh ra.
-    return render json: { error: "Cannot delete a paid order" }, status: :unprocessable_content if @order.paid?
+    return render_error(code: "INVALID_ORDER_STATE", message: "Cannot delete a paid order", status: :unprocessable_content) if @order.paid?
 
     # Dấu `!` trong `destroy!` nghĩa là nếu xóa thất bại sẽ ném exception thay vì trả về `false` im lặng.
     @order.destroy!
@@ -89,10 +89,8 @@ class OrdersController < ApplicationController
 
   def set_order
     # `params.expect(:id)` (Rails 8) bắt buộc `:id` phải tồn tại và là giá trị đơn (không phải Array/Hash).
+    # Nếu không tìm thấy bản ghi, `Order.find` ném `ActiveRecord::RecordNotFound` -> `ErrorHandler` tự bắt và trả 404 JSON chuẩn.
     @order = Order.find(params.expect(:id))
-  # `rescue` đặt thẳng trong thân method (không cần `begin...end`) để bắt lỗi khi `Order.find` không thấy bản ghi.
-  rescue ActiveRecord::RecordNotFound
-    render json: { error: "Order not found" }, status: :not_found
   end
 
   # Strong Parameters: `params.permit(...)` chỉ cho phép 2 field `:amount` và `:currency` đi qua,

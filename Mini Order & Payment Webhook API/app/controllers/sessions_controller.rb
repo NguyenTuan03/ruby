@@ -1,12 +1,15 @@
 class SessionsController < ApplicationController
   allow_unauthenticated_access only: %i[create refresh]
   rate_limit to: 10, within: 3.minutes, only: :create,
-            with: -> { render json: { error: "Too many login attempts. Try again later." }, status: :too_many_requests }
+             with: -> {
+               response.set_header("Retry-After", 3.minutes.to_i.to_s)
+               render_error(code: "RATE_LIMITED", message: "Too many login attempts. Try again later.", status: :too_many_requests)
+             }
 
   # POST /api/v1/auth/login
   def create
     user = User.authenticate_by(email_address: login_params[:email_address], password: login_params[:password])
-    return render json: { error: "Invalid email or password" }, status: :unauthorized if user.nil?
+    return render_unauthorized("Invalid email or password") if user.nil?
 
     access_token, raw_refresh = issue_tokens_for(user)
     set_refresh_cookie(raw_refresh)

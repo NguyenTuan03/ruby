@@ -30,7 +30,7 @@ module Authentication
   def require_admin!
     return if Current.user&.admin?
 
-    render json: { error: "Forbidden: Admin access required" }, status: :forbidden
+    render_error(code: "FORBIDDEN", message: "Bạn không có quyền thực hiện thao tác này", status: :forbidden)
   end
 
   def extract_bearer_token 
@@ -43,7 +43,7 @@ module Authentication
     match[1]
   end
 
-  def render_unauthorized(message = "")
-    render json: {error: message}, status: :unauthorized
+  def render_unauthorized(message = "Unauthorized")
+    render_error(code: "UNAUTHORIZED", message: message, status: :unauthorized)
   end
 end
