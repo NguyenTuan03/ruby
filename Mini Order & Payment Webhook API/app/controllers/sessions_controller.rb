@@ -1,10 +1,5 @@
 class SessionsController < ApplicationController
   allow_unauthenticated_access only: %i[create refresh]
-  rate_limit to: 10, within: 3.minutes, only: :create,
-             with: -> {
-               response.set_header("Retry-After", 3.minutes.to_i.to_s)
-               render_error(code: "RATE_LIMITED", message: "Too many login attempts. Try again later.", status: :too_many_requests)
-             }
 
   # POST /api/v1/auth/login
   def create

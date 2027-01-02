@@ -1,5 +1,5 @@
 Rails.application.routes.draw do
-  scope "/api/v1" do
+  scope "/api/v1", format: false do
     post "auth/register", to: "users#create"
     get "auth/me", to: "users#me"
     post "auth/login", to: "sessions#create"
@@ -12,6 +12,9 @@ Rails.application.routes.draw do
     resources :orders
   end
 
+  namespace :webhooks do
+    post "payments", to: "payments#create"
+  end
   # Reveal health status on /up that returns 200 if the app boots with no exceptions, otherwise 500.
   get "up" => "rails/health#show", as: :rails_health_check
 end
