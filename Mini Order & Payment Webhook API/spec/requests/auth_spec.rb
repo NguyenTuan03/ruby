@@ -35,11 +35,18 @@ RSpec.describe "Auth API", type: :request do
       expect(body.dig("user", "role")).to eq("customer")
     end
 
-    it "returns 422 on duplicate email" do
+    it "returns 409 on duplicate email" do
       post "/api/v1/auth/register", params: {
         email_address: customer.email_address,
         password: password
       }, as: :json
+
+      expect(response).to have_http_status(:conflict)
+      expect(JSON.parse(response.body).dig("error", "code")).to eq("EMAIL_TAKEN")
+    end
+
+    it "returns 422 on other invalid data" do
+      post "/api/v1/auth/register", params: { email_address: "new@example.com", password: "123" }, as: :json
 
       expect(response).to have_http_status(:unprocessable_content)
       expect(JSON.parse(response.body).dig("error", "code")).to eq("VALIDATION_ERROR")
@@ -63,6 +70,17 @@ RSpec.describe "Auth API", type: :request do
       get "/api/v1/auth/me", headers: { "Authorization" => "Bearer #{token}" }
       expect(response).to have_http_status(:ok)
       expect(JSON.parse(response.body).dig("user", "id")).to eq(customer.id)
+    end
+
+    it "marks the refresh cookie Secure only in production" do
+      login_body = { email_address: customer.email_address, password: password }
+
+      post "/api/v1/auth/login", params: login_body, as: :json
+      expect(response.headers["Set-Cookie"]).not_to match(/;\s*secure/i)
+
+      allow(Rails).to receive(:env).and_return(ActiveSupport::EnvironmentInquirer.new("production"))
+      post "/api/v1/auth/login", params: login_body, headers: { "X-Forwarded-Proto" => "https" }, as: :json
+      expect(response.headers["Set-Cookie"]).to match(/;\s*secure/i)
     end
 
     it "returns 401 for missing or expired JWT" do
@@ -103,15 +121,14 @@ RSpec.describe "Auth API", type: :request do
     end
   end
 
-  describe "DELETE /api/v1/auth/logout" do
-    it "revokes session and clears refresh cookie" do
+  describe "POST /api/v1/auth/logout" do
+    it "revokes session and clears refresh cookie without an access token" do
       post "/api/v1/auth/login", params: {
         email_address: customer.email_address,
         password: password
       }, as: :json
-      token = JSON.parse(response.body)["access_token"]
 
-      delete "/api/v1/auth/logout", headers: { "Authorization" => "Bearer #{token}" }
+      post "/api/v1/auth/logout"
       expect(response).to have_http_status(:no_content)
       expect(customer.sessions.active.count).to eq(0)
     end

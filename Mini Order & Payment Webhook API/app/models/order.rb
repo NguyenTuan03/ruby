@@ -8,7 +8,10 @@ class Order < ApplicationRecord
   validates :order_code, presence: true, uniqueness: true
   validates :amount, numericality: { only_integer: true, greater_than: 0 }
   validates :currency, presence: true
-  validates :idempotency_key, presence: true, uniqueness: { scope: :user_id }
+  # Không thêm `uniqueness`: để unique index [user_id, idempotency_key] ném RecordNotUnique,
+  # Orders::CreateService bắt lỗi đó và trả lại đơn cũ (200). Nếu validate ở đây, 2 request
+  # song song có thể nhận RecordInvalid (422) thay vì đơn cũ.
+  validates :idempotency_key, presence: true
   validates :request_digest, presence: true
 
   private

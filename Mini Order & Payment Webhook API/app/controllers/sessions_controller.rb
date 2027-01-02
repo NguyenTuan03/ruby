@@ -1,5 +1,5 @@
 class SessionsController < ApplicationController
-  allow_unauthenticated_access only: %i[create refresh]
+  allow_unauthenticated_access only: %i[create refresh destroy]
 
   # POST /api/v1/auth/login
   def create
@@ -38,7 +38,9 @@ class SessionsController < ApplicationController
     render json: { access_token: access_token }, status: :ok
   end
 
-  # DELETE /api/v1/auth/logout
+  # POST /api/v1/auth/logout
+  # Chỉ dựa vào refresh token trong cookie, không đòi access token: token đó chỉ sống 1 phút,
+  # nếu bắt buộc thì người dùng hết hạn token sẽ không đăng xuất được.
   def destroy
     raw_token = cookies.signed[:refresh_token]
     if raw_token.present?
@@ -78,6 +80,7 @@ class SessionsController < ApplicationController
     cookies.signed[:refresh_token] = {
       value: raw_token,
       httponly: true,
+      secure: Rails.env.production?, # production chỉ gửi cookie qua HTTPS; dev chạy HTTP nên phải tắt
       same_site: :lax,
       expires: 7.days.from_now
     }
